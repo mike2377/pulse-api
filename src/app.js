@@ -1,6 +1,7 @@
 import express from 'express'
 import { pool } from '#src/db.js'
 import { errorHandler } from '#src/middleware/errorHandler.js'
+import { monitorsRouter } from '#src/routes/monitors.js'
 
 export function createApp () {
   const app = express()
@@ -16,6 +17,9 @@ export function createApp () {
       res.status(503).json({ status: 'error', database: 'unreachable' })
     }
   })
+
+  // principal routes
+  app.use('/monitors', monitorsRouter)
 
   // Root route
   app.get('/', (req, res) => {
