@@ -31,3 +31,13 @@ export async function handleIncident (monitorId, isOk, errorMessage = null) {
     client.release()
   }
 }
+
+export async function getAllIncidents () {
+  const result = await pool.query('SELECT * FROM incidents ORDER BY started_at DESC')
+  return result.rows
+}
+
+export async function getIncidentsForMonitor (monitorId) {
+  const result = await pool.query('SELECT * FROM incidents WHERE monitor_id = $1 ORDER BY started_at DESC', [monitorId])
+  return result.rows
+}

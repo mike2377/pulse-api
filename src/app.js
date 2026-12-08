@@ -2,6 +2,8 @@ import express from 'express'
 import { pool } from '#src/db.js'
 import { errorHandler } from '#src/middleware/errorHandler.js'
 import { monitorsRouter } from '#src/routes/monitors.js'
+import { incidentsRouter } from '#src/routes/incidents.js'
+import { statusRouter } from '#src/routes/status.js'
 
 export function createApp () {
   const app = express()
@@ -18,10 +20,11 @@ export function createApp () {
     }
   })
 
-  // principal routes
+  // Routes
   app.use('/monitors', monitorsRouter)
+  app.use('/incidents', incidentsRouter)
+  app.use('/status', statusRouter)
 
-  // Root route
   app.get('/', (req, res) => {
     res.json({ name: 'Pulse API', status: 'running', docs: '/docs' })
   })
