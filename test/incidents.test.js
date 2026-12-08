@@ -1,0 +1,39 @@
+import { test, before, beforeEach, after } from 'node:test'
+import assert from 'node:assert/strict'
+import request from 'supertest'
+import { createApp } from '#src/app.js'
+import { initTestDb, resetTestDb, closeTestDb } from './setup.js'
+import { pool } from '#src/db.js'
+
+const app = createApp()
+
+before(async () => {
+  await initTestDb()
+})
+beforeEach(async () => {
+  await resetTestDb()
+})
+after(async () => {
+  await closeTestDb()
+})
+
+test('GET /status returns composed status page', async () => {
+  await request(app).post('/monitors').send({ name: 'Up', url: 'http://up.com' })
+  await pool.query("INSERT INTO monitors (name, url, is_active) VALUES ('Down', 'http://down.com', true)")
+
+  // Open incident on monitor 2
+  await pool.query("INSERT INTO incidents (monitor_id, cause) VALUES (2, 'timeout')")
+
+  const res = await request(app).get('/status')
+  assert.equal(res.status, 200)
+  assert.equal(res.body.monitors.length, 2)
+
+  // Find the monitor by name to avoid index/ordering
+  const downMonitor = res.body.monitors.find((m) => m.name === 'Down')
+  const upMonitor = res.body.monitors.find((m) => m.name === 'Up')
+
+  assert.equal(downMonitor.status, 'down')
+  assert.equal(downMonitor.open_incident.cause, 'timeout')
+
+  assert.equal(upMonitor.status, 'unknown')
+})
