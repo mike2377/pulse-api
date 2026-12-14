@@ -1,0 +1,328 @@
+---
+openapi: 3.0.3
+info:
+  title: Pulse API
+  version: 1.0.0
+  description: Uptime monitor and public status page API
+servers:
+  - url: /
+    description: Current host
+
+tags:
+  - name: Health
+    description: API and Database health
+  - name: Monitors
+    description: Manage the URLs being monitored
+  - name: Checks
+    description: Time-series data of uptime checks
+  - name: Incidents
+    description: Downtime incidents
+  - name: Status
+    description: Public aggregated status page
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      description: Checks if the API and database are reachable.
+      responses:
+        '200':
+          description: App and database are OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  database: { type: string, example: ok }
+        '503':
+          description: Database unreachable
+
+  /monitors:
+    post:
+      tags: [Monitors]
+      summary: Create a new monitor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, url]
+              properties:
+                name: { type: string, example: Google }
+                url: { type: string, format: uri, example: 'https://google.com' }
+                interval_seconds: { type: integer, minimum: 10, maximum: 3600, default: 60 }
+                expected_status: { type: integer, minimum: 100, maximum: 599, default: 200 }
+      responses:
+        '201':
+          description: Monitor created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Monitor' }
+        '400':
+          description: Invalid input
+    get:
+      tags: [Monitors]
+      summary: List monitors (keyset pagination)
+      parameters:
+        - name: after
+          in: query
+          description: Cursor for pagination
+          schema: { type: integer }
+        - name: limit
+          in: query
+          description: Page size (1-100)
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: List of monitors
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonitorPage' }
+
+  /monitors/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Monitors]
+      summary: Get a monitor by ID
+      responses:
+        '200':
+          description: Monitor details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Monitor' }
+        '400':
+          description: Invalid ID format
+        '404':
+          description: Monitor not found
+    patch:
+      tags: [Monitors]
+      summary: Update a monitor (toggle active, change interval, etc.)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                url: { type: string, format: uri }
+                interval_seconds: { type: integer, minimum: 10, maximum: 3600 }
+                expected_status: { type: integer, minimum: 100, maximum: 599 }
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Monitor updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Monitor' }
+        '400':
+          description: Invalid input
+        '404':
+          description: Monitor not found
+    delete:
+      tags: [Monitors]
+      summary: Delete a monitor and its checks/incidents (cascade)
+      responses:
+        '204':
+          description: Monitor deleted
+        '404':
+          description: Monitor not found
+
+  /monitors/{id}/checks:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Checks]
+      summary: List checks for a monitor (keyset pagination)
+      parameters:
+        - name: after
+          in: query
+          schema: { type: integer }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: List of checks
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckPage' }
+        '400':
+          description: Invalid ID or limit
+        '404':
+          description: Monitor not found
+
+  /monitors/{id}/checks.csv:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Checks]
+      summary: Stream checks as CSV
+      responses:
+        '200':
+          description: CSV stream of all checks for this monitor
+          content:
+            text/csv:
+              schema: { type: string }
+        '404':
+          description: Monitor not found
+
+  /monitors/{id}/uptime:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Checks]
+      summary: Uptime percentage and latency stats over a time window
+      parameters:
+        - name: window
+          in: query
+          description: Time window (e.g. 24h, 7d)
+          schema: { type: string, default: '24h' }
+      responses:
+        '200':
+          description: Aggregated uptime statistics
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UptimeStats' }
+        '400':
+          description: Invalid window format
+        '404':
+          description: Monitor not found
+
+  /monitors/{id}/incidents:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Incidents]
+      summary: List incidents for a specific monitor
+      responses:
+        '200':
+          description: List of incidents
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Incident' }
+        '404':
+          description: Monitor not found
+
+  /incidents:
+    get:
+      tags: [Incidents]
+      summary: List all incidents globally
+      responses:
+        '200':
+          description: List of all incidents across all monitors
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Incident' }
+
+  /status:
+    get:
+      tags: [Status]
+      summary: Public status page (BFF aggregation)
+      description: Returns the current state of all active monitors plus any open incidents, composed into one document.
+      responses:
+        '200':
+          description: Aggregated status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  timestamp: { type: string, format: date-time }
+                  monitors:
+                    type: array
+                    items: { $ref: '#/components/schemas/StatusPageMonitor' }
+
+components:
+  schemas:
+    Monitor:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        url: { type: string }
+        interval_seconds: { type: integer }
+        expected_status: { type: integer }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    MonitorPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Monitor' }
+        next_cursor: { type: integer, nullable: true }
+
+    Check:
+      type: object
+      properties:
+        id: { type: integer }
+        monitor_id: { type: integer }
+        checked_at: { type: string, format: date-time }
+        ok: { type: boolean }
+        status_code: { type: integer, nullable: true }
+        latency_ms: { type: integer, nullable: true }
+        error: { type: string, nullable: true }
+
+    CheckPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Check' }
+        next_cursor: { type: integer, nullable: true }
+
+    Incident:
+      type: object
+      properties:
+        id: { type: integer }
+        monitor_id: { type: integer }
+        started_at: { type: string, format: date-time }
+        resolved_at: { type: string, format: date-time, nullable: true }
+        cause: { type: string, nullable: true }
+
+    UptimeStats:
+      type: object
+      properties:
+        monitor_id: { type: integer }
+        window: { type: string }
+        total_checks: { type: integer }
+        successful_checks: { type: integer }
+        uptime_percentage: { type: number }
+        avg_latency_ms: { type: integer }
+        p95_latency_ms: { type: integer }
+
+    StatusPageMonitor:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        url: { type: string }
+        status:
+          type: string
+          enum: [up, down, unknown]
+        latest_check: { $ref: '#/components/schemas/Check' }
+        open_incident: { $ref: '#/components/schemas/Incident' }
