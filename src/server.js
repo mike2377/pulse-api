@@ -1,7 +1,7 @@
 import { createApp } from '#src/app.js'
 import { config } from '#src/config.js'
 import { pool } from '#src/db.js'
-import { tick } from '#src/services/schedulerService'
+import { tick } from '#src/services/schedulerService.js'
 
 const app = createApp()
 

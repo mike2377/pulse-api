@@ -1,9 +1,18 @@
 import express from 'express'
+import swaggerUi from 'swagger-ui-express'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import yaml from 'yaml'
 import { pool } from '#src/db.js'
 import { errorHandler } from '#src/middleware/errorHandler.js'
 import { monitorsRouter } from '#src/routes/monitors.js'
 import { incidentsRouter } from '#src/routes/incidents.js'
 import { statusRouter } from '#src/routes/status.js'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const openapiPath = path.join(here, '..', 'openapi.yaml')
+const openapiSpec = yaml.parse(readFileSync(openapiPath, 'utf8'))
 
 export function createApp () {
   const app = express()
@@ -19,6 +28,9 @@ export function createApp () {
       res.status(503).json({ status: 'error', database: 'unreachable' })
     }
   })
+
+  // Swagger UI
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec))
 
   // Routes
   app.use('/monitors', monitorsRouter)
