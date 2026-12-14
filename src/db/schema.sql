@@ -35,3 +35,10 @@ CREATE TABLE incidents (
 
 -- Index for finding ongoing incidents quickly
 CREATE INDEX incidents_monitor_id_resolved_at_idx ON incidents (monitor_id, resolved_at);
+
+-- Prevents duplicate incidents even under concurrent tick calls
+CREATE UNIQUE INDEX incidents_open_per_monitor
+  ON incidents (monitor_id)
+  WHERE resolved_at IS NULL;
+
+CREATE INDEX checks_monitor_id_id_desc_idx ON checks (monitor_id, id DESC);

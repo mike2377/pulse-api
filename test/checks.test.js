@@ -43,3 +43,17 @@ test('GET /monitors/:id/uptime returns stats', async () => {
   assert.equal(res.body.uptime_percentage, 50.0)
   assert.equal(res.body.avg_latency_ms, 150)
 })
+
+test('GET /monitors/:id/checks.csv streams valid CSV', async () => {
+  const mRes = await request(app).post('/monitors').send({ name: 'CSV', url: 'http://csv.com' })
+  const mId = mRes.body.id
+  await pool.query('INSERT INTO checks (monitor_id, ok, status_code, latency_ms) VALUES ($1, true, 200, 42)', [mId])
+
+  const res = await request(app).get(`/monitors/${mId}/checks.csv`)
+  assert.equal(res.status, 200)
+  assert.match(res.headers['content-type'], /text\/csv/)
+  assert.match(res.headers['content-disposition'], /checks\.csv/)
+  const lines = res.text.trim().split('\n')
+  assert.equal(lines[0], 'id,checked_at,ok,status_code,latency_ms,error')
+  assert.equal(lines.length, 2)
+})

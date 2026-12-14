@@ -85,3 +85,19 @@ test('Scheduler: recovery resolves incident and opens no new one', async () => {
   assert.equal(checks.rows[0].ok, false)
   assert.equal(checks.rows[1].ok, true)
 })
+
+test('Scheduler: tick() does not throw when a check fails', async () => {
+  await pool.query(
+    "INSERT INTO monitors (name, url, expected_status) VALUES ('Test', 'http://failing.com', 200)"
+  )
+  mock.method(global, 'fetch', async () => { throw new Error('network down') })
+
+  const { tick } = await import('#src/services/schedulerService.js')
+  // This must NOT throw
+  await tick()
+
+  // verify the check was recorded
+  const check = await pool.query('SELECT * FROM checks LIMIT 1')
+  assert.equal(check.rowCount, 1)
+  assert.equal(check.rows[0].ok, false)
+})

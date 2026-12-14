@@ -37,3 +37,22 @@ test('GET /status returns composed status page', async () => {
 
   assert.equal(upMonitor.status, 'unknown')
 })
+
+test('GET /incidents returns all incidents globally', async () => {
+  const mRes = await request(app).post('/monitors').send({ name: 'I', url: 'http://i.com' })
+  await pool.query("INSERT INTO incidents (monitor_id, cause) VALUES ($1, 'down')", [mRes.body.id])
+
+  const res = await request(app).get('/incidents')
+  assert.equal(res.status, 200)
+  assert.equal(res.body.length, 1)
+  assert.equal(res.body[0].cause, 'down')
+})
+
+test('GET /monitors/:id/incidents returns incidents for a specific monitor', async () => {
+  const mRes = await request(app).post('/monitors').send({ name: 'M', url: 'http://m.com' })
+  await pool.query("INSERT INTO incidents (monitor_id, cause) VALUES ($1, 'timeout')", [mRes.body.id])
+
+  const res = await request(app).get(`/monitors/${mRes.body.id}/incidents`)
+  assert.equal(res.status, 200)
+  assert.equal(res.body.length, 1)
+})

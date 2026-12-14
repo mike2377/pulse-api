@@ -89,3 +89,10 @@ test('GET /monitors returns paginated monitors', async () => {
   assert.equal(res.body.data.length, 2)
   assert.ok(res.body.next_cursor)
 })
+
+test('GET /health returns 200 when database is reachable', async () => {
+  const res = await request(app).get('/health')
+  assert.equal(res.status, 200)
+  assert.equal(res.body.status, 'ok')
+  assert.equal(res.body.database, 'ok')
+})
