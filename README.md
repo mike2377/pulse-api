@@ -76,7 +76,7 @@ The `checks` table records **four distinct outcomes**:
 ### 🌐 Public Status Page
 
 - `GET /status` composes the current state of all active monitors + their open incidents in one document
-- Status is computed: `up` if latest check is ok, `down` if it failed or an incident is open, `unknown` if no check yet
+- Status is computed: `up` if latest check is OK, `down` if it failed or an incident is open, `unknown` if no check yet
 - Single JSON response, no auth required
 
 ### 💚 Health Check
@@ -377,7 +377,7 @@ The `fetch` API in Node.js doesn't have a built-in timeout by default - a monito
 
 ### 2. Preventing duplicate incidents
 
-When a monitor stays down across many checks, we must not open a new incident each time. **Solution:** inside a transaction, `SELECT ... FOR UPDATE` on any open incident for this monitor. If one exists and the check is still failing → do nothing. If one exists and the check is now ok → resolve it. If none exists and the check is failing → open one.
+When a monitor stays down across many checks, we must not open a new incident each time. **Solution:** inside a transaction, `SELECT ... FOR UPDATE` on any open incident for this monitor. If one exists and the check is still failing → do nothing. If one exists and the check is now OK → resolve it. If none exists and the check is failing → open one.
 
 ### 3. Uptime percentage as a proper number
 
