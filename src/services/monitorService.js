@@ -1,6 +1,15 @@
 import { pool } from '#src/db.js'
 import { writeCsvHeader, writeCsvRow } from '#src/utils/csv.js'
 
+// Helper to build the keyset pagination response.
+// This avoids code duplication (JSCPD) between monitors and checks.
+function buildPaginatedResponse (rows, limit) {
+  const hasMore = rows.length > limit
+  const data = hasMore ? rows.slice(0, limit) : rows
+  const nextCursor = hasMore ? data[data.length - 1].id : null
+  return { data, next_cursor: nextCursor }
+}
+
 export async function createMonitor ({ name, url, intervalSeconds, expectedStatus }) {
   const result = await pool.query(
     `INSERT INTO monitors (name, url, interval_seconds, expected_status)
@@ -24,16 +33,10 @@ export async function listMonitors ({ after, limit }) {
      LIMIT $2`,
     [after || null, limit + 1]
   )
-
-  const hasMore = result.rows.length > limit
-  const data = hasMore ? result.rows.slice(0, limit) : result.rows
-  const nextCursor = hasMore ? data[data.length - 1].id : null
-
-  return { data, next_cursor: nextCursor }
+  return buildPaginatedResponse(result.rows, limit)
 }
 
 export async function updateMonitor (id, updates) {
-  // We use COALESCE to update only the provided fields or pass null if undefine
   const result = await pool.query(
     `UPDATE monitors
      SET name = COALESCE($1, name),
@@ -68,16 +71,10 @@ export async function getChecks (monitorId, { after, limit }) {
      LIMIT $3`,
     [monitorId, after || null, limit + 1]
   )
-
-  const hasMore = result.rows.length > limit
-  const data = hasMore ? result.rows.slice(0, limit) : result.rows
-  const nextCursor = hasMore ? data[data.length - 1].id : null
-
-  return { data, next_cursor: nextCursor }
+  return buildPaginatedResponse(result.rows, limit)
 }
 
 export async function getUptimeStats (monitorId, windowInterval) {
-  // windowInterval is a Postgres interval string, e.g., "24 hours"
   const result = await pool.query(
     `SELECT
        COUNT(*)::int AS total_checks,
