@@ -44,8 +44,9 @@ test('GET /incidents returns all incidents globally', async () => {
 
   const res = await request(app).get('/incidents')
   assert.equal(res.status, 200)
-  assert.equal(res.body.length, 1)
-  assert.equal(res.body[0].cause, 'down')
+  assert.equal(res.body.data.length, 1)
+  assert.equal(res.body.data[0].cause, 'down')
+  assert.equal(res.body.next_cursor, null)
 })
 
 test('GET /monitors/:id/incidents returns incidents for a specific monitor', async () => {
@@ -54,5 +55,7 @@ test('GET /monitors/:id/incidents returns incidents for a specific monitor', asy
 
   const res = await request(app).get(`/monitors/${mRes.body.id}/incidents`)
   assert.equal(res.status, 200)
-  assert.equal(res.body.length, 1)
+  assert.equal(res.body.data.length, 1)
+  assert.equal(res.body.data[0].cause, 'timeout')
+  assert.equal(res.body.next_cursor, null)
 })

@@ -4,7 +4,7 @@ import { HttpError } from '#src/utils/errors.js'
 // eslint-disable-next-line no-unused-vars
 export function errorHandler (err, req, res, next) {
   // malformed JSON body
-  const isMalformedJson = err.type === 'entity.parsed.failed' || (err instanceof SyntaxError && err.status === 400)
+  const isMalformedJson = err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400)
 
   if (isMalformedJson) {
     return res.status(400).json({

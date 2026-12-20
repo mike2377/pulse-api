@@ -363,7 +363,7 @@ This is an **in-process, single-instance scheduler**:
 1. `setInterval(() => tick(), 5000)` runs every 5 seconds in `src/server.js`.
 2. Each `tick()` **queries for due monitors** in one SQL call: active monitors whose latest check is older than `interval_seconds`, or who have never been checked.
 3. Each due monitor is checked **sequentially** in the tick (a 50-monitor tick takes ~5s at worst, well under the tick interval).
-4. **No distributed coordination is implemented.** If you ran two instances, both would fire checks and incidents could be duplicated. This is **deliberately out of scope** per the brief — a real deployment would use a distributed lock (e.g. `pg_advisory_lock`) or a dedicated worker service.
+4. **No distributed coordination is implemented.** If you ran two instances, both would fire checks and incidents could be duplicated. This is **deliberately out of scope** per the brief, a real deployment would use a distributed lock (e.g. `pg_advisory_lock`) or a dedicated worker service.
 
 **Cold start note:** When a fresh instance starts, all monitors are due immediately on the first tick. This is intentional — the state machine rebuilds quickly.
 
@@ -403,6 +403,13 @@ The `monitorQuerySchema` and `checksQuerySchema` were identical (`after` + `limi
 - Designing a **BFF aggregation endpoint** (`/status`) that composes data from multiple tables into one response
 - Extracting shared schemas to keep the linter (JSCPD) happy and the code DRY
 - Being explicit about **out-of-scope** concerns (multi-instance coordination) in the README - honesty about limits is part of the design
+
+---
+
+## 📝 Notes / Decisions
+
+- **Scheduler:** in-process `setInterval` with a guard flag preventing overlapping ticks (next tick is skipped if the previous hasn't finished). Distributed coordination is out of scope — a real deployment would use `pg_advisory_lock`.
+- **Schema is idempotent:** `npm run db:setup` is safe on an existing DB (`CREATE TABLE IF NOT EXISTS`). Only `test/setup.js` drops tables before re-applying.
 
 ---
 

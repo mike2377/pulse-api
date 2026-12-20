@@ -11,6 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const schemaPath = path.join(here, '..', 'src', 'db', 'schema.sql')
 
 export async function initTestDb () {
+  await pool.query('DROP TABLE IF EXISTS incidents, checks, monitors CASCADE')
   const sql = await readFile(schemaPath, 'utf8')
   await pool.query(sql)
 }

@@ -1,6 +1,8 @@
 import { pool } from '#src/db.js'
 import { handleIncident } from '#src/services/incidentService.js'
 
+let tickInProgress = false
+
 export async function checkMonitor (monitor) {
   const start = Date.now()
   let ok = false
@@ -17,7 +19,14 @@ export async function checkMonitor (monitor) {
     }
   } catch (err) {
     // network error or timeout
-    error = err.name === 'TimeoutError' ? 'Request timed out' : err.message
+    if (err.name === 'TimeoutError') {
+      error = 'Request timed out'
+    } else if (err.cause && err.cause.code) {
+      // Include the underlying cause code (e.g., ENOTFOUND, ECONNREFUSED)
+      error = `${err.message}: ${err.cause.code}`
+    } else {
+      error = err.message
+    }
   }
 
   const latencyMs = Date.now() - start
@@ -34,23 +43,34 @@ export async function checkMonitor (monitor) {
 }
 
 export async function tick () {
-  // find active monitor
-  const { rows: monitors } = await pool.query(
-    `SELECT m.* FROM monitors m 
-     LEFT JOIN LATERAL (
-       SELECT checked_at FROM checks c WHERE c.monitor_id = m.id
-       ORDER BY checked_at DESC LIMIT 1
-     ) last_check ON true
-     WHERE m.is_active = true
-       AND (last_check.checked_at IS NULL OR last_check.checked_at < now() - (m.interval_seconds || ' seconds')::interval)`
-  )
+  if (tickInProgress) {
+    // Skip: previous tick still running
+    return
+  }
+  tickInProgress = true
 
-  // run checks concurrently but don't let one failure stop the others
-  for (const monitor of monitors) {
-    try {
-      await checkMonitor(monitor)
-    } catch (err) {
-      console.error(`Failed to check monitor ${monitor.id}:`, err)
+  try {
+    const { rows: monitors } = await pool.query(
+      `SELECT m.*
+       FROM monitors m
+       LEFT JOIN LATERAL (
+         SELECT checked_at FROM checks c
+         WHERE c.monitor_id = m.id
+         ORDER BY checked_at DESC LIMIT 1
+       ) last_check ON true
+       WHERE m.is_active = true
+         AND (last_check.checked_at IS NULL
+              OR last_check.checked_at < now() - (m.interval_seconds || ' seconds')::interval)`
+    )
+
+    for (const monitor of monitors) {
+      try {
+        await checkMonitor(monitor)
+      } catch (err) {
+        console.error(`Failed to check monitor ${monitor.id}:`, err)
+      }
     }
+  } finally {
+    tickInProgress = false
   }
 }

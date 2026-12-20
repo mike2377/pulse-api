@@ -39,5 +39,15 @@ export const idParamSchema = z.object({
 })
 
 export const uptimeQuerySchema = z.object({
-  window: z.string().regex(/^\d+(h|d)$/, 'Window must be e.g. 1h or 24h').default('24h')
+  window: z.string()
+    .regex(/^\d+(h|d)$/, 'Window must be e.g. 1h or 24h')
+    .refine(
+      (val) => {
+        const num = parseInt(val, 10)
+        if (val.endsWith('d')) return num <= 90
+        return num <= 90 * 24
+      },
+      { message: 'Window cannot exceed 90 days' }
+    )
+    .default('24h')
 })

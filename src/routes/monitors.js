@@ -5,7 +5,8 @@ import {
   monitorQuerySchema,
   idParamSchema,
   checksQuerySchema,
-  uptimeQuerySchema
+  uptimeQuerySchema,
+  paginationQuerySchema
 } from '#src/schemas/monitorSchemas.js'
 import {
   createMonitor,
@@ -116,10 +117,11 @@ monitorsRouter.get('/:id/uptime', async (req, res) => {
 
 monitorsRouter.get('/:id/incidents', async (req, res) => {
   const { id } = idParamSchema.parse(req.params)
+  const { after, limit } = paginationQuerySchema.parse(req.query)
 
   const monitor = await getMonitorById(id)
   if (!monitor) throw new NotFoundError('Monitor not found')
 
-  const incidents = await getIncidentsForMonitor(id)
-  res.json(incidents)
+  const result = await getIncidentsForMonitor(id, { after, limit })
+  res.json(result)
 })
